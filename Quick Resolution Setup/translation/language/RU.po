@@ -19,18 +19,27 @@
 msgid "Quick Resolution Setup"
 msgstr "Быстрые настройки разрешения"
 
+msgid "Quick Resolution Setup (by Hades Su)"
+msgstr "Быстрые настройки разрешения (от Hades Su)"
+
 msgid "Resolution Adjustment"
 msgstr "Регулировка разрешения"
 
 msgid "Resolution Adjustment (by Hades Su)"
 msgstr "Регулировка разрешения (от Hades Su)"
 
-# ----
+# ---
 
 msgid "Display author name?"
 msgstr "Показать имя автора?"
 
-# ----
+msgid "Show in N-Panel (3D Viewport Sidebar)"
+msgstr "Показать в N-панели (боковая панель 3D-вьюпорта)"
+
+msgid "Name in N-Panel"
+msgstr "Имя в N-Panel"
+
+# ---
 
 msgid "Custom"
 msgstr "Настроить"
@@ -56,11 +65,17 @@ msgstr "Неправильный формат, используется разр
 msgid "Select Format"
 msgstr "Пожалуйста, выберите формат"
 
+msgid "Custom Format"
+msgstr "Пользовательский формат"
+
 msgid "Common Format"
 msgstr "Общие форматы"
 
 msgid "Uncommon Format"
 msgstr "Необычный формат"
+
+msgid "Custom Proportion"
+msgstr "Пользовательская пропорция"
 
 msgid "Common Proportion"
 msgstr "Общие пропорции"
@@ -95,7 +110,56 @@ msgstr "Заблокировать разрешение Y для выбора"
 msgid "Lock the resolution Y, and set the resolution X when the scale is selected."
 msgstr "Блокирует разрешение Y и устанавливает разрешение X при выборе масштаба."
 
-# ----
+# ---
+
+msgid "Resolution Format Preset"
+msgstr "Предустановка формата разрешения"
+
+msgid "Resolution Proportion Preset"
+msgstr "Предустановка пропорции разрешения"
+
+msgid "Name"
+msgstr "Название"
+
+msgid "Name"
+msgstr "Название"
+
+msgid "Show"
+msgstr "Показать"
+
+msgid "Show in Dropdown"
+msgstr "Показывать в раскрывающемся списке"
+
+msgid "Resolution X"
+msgstr "Разрешение X"
+
+msgid "Resolution Y"
+msgstr "Разрешение Y"
+
+msgid "Proportion X"
+msgstr "Пропорция X"
+
+msgid "Proportion Y"
+msgstr "Пропорция Y"
+
+# ---
+
+msgid "Add a custom preset"
+msgstr "Добавить пользовательскую предустановку"
+
+msgid "Remove the selected custom preset"
+msgstr "Удалить выбранную пользовательскую предустановку"
+
+msgid "Move the selected preset"
+msgstr "Переместить выбранную предустановку"
+
+msgid "Resolution Preset Menu"
+msgstr "Меню предустановок разрешения"
+
+msgid "Proportion Preset Menu"
+msgstr "Меню предустановок пропорций"
+
+# ---
 
 msgid "360p is a common format for low-resolution video, often used for web videos and mobile devices."
 msgstr "360p — это распространенный формат видео с низким разрешением, часто используемый в веб-видео и на мобильных устройствах."
@@ -224,3 +288,41 @@ msgstr "Двойной размер"
 msgctxt "Operator"
 msgid "Swap X/Y"
 msgstr "Реверс X/Y"
+
+# ---
+
+msgctxt "Operator"
+msgid "Add Custom Preset"
+msgstr "Добавить пользовательскую предустановку"
+
+msgctxt "Operator"
+msgid "Remove Custom Preset"
+msgstr "Удалить пользовательскую предустановку"
+
+msgctxt "Operator"
+msgid "Move Preset"
+msgstr "Переместить предустановку"
+
+msgctxt "Operator"
+msgid "Move to Top"
+msgstr "Переместить в начало"
+
+msgctxt "Operator"
+msgid "Move to Bottom"
+msgstr "Переместить в конец"
+
+msgctxt "Operator"
+msgid "Show All"
+msgstr "Показать все"
+
+msgctxt "Operator"
+msgid "Hide All"
+msgstr "Скрыть все"
+
+msgctxt "Operator"
+msgid "Invert All Visibility"
+msgstr "Инвертировать видимость всех"
+
+msgctxt "Operator"
+msgid "Delete All Custom Presets"
+msgstr "Удалить все пользовательские предустановки"

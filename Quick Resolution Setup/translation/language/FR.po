@@ -19,18 +19,27 @@
 msgid "Quick Resolution Setup"
 msgstr "Paramètres de résolution rapides"
 
+msgid "Quick Resolution Setup (by Hades Su)"
+msgstr "Paramètres de résolution rapides (de Hades Su)"
+
 msgid "Resolution Adjustment"
 msgstr "Ajustement de la résolution"
 
 msgid "Resolution Adjustment (by Hades Su)"
 msgstr "Ajustement de la résolution (de Hades Su)"
 
-# ----
+# ---
 
 msgid "Display author name?"
 msgstr "Afficher le nom de l'auteur?"
 
-# ----
+msgid "Show in N-Panel (3D Viewport Sidebar)"
+msgstr "Afficher dans le panneau N (barre latérale de la vue 3D)"
+
+msgid "Name in N-Panel"
+msgstr "Nom dans N-Panel"
+
+# ---
 
 msgid "Custom"
 msgstr "Personnaliser"
@@ -56,17 +65,23 @@ msgstr "Format incorrect, utilisant la résolution par défaut 1 920 x 1 080."
 msgid "Select Format"
 msgstr "Veuillez sélectionner le format"
 
+msgid "Custom Format"
+msgstr "Format personnalisé"
+
 msgid "Common Format"
-msgstr "Formats courants"
+msgstr "Format courants"
 
 msgid "Uncommon Format"
 msgstr "Format peu courant"
 
+msgid "Custom Proportion"
+msgstr "Proportion personnalisée"
+
 msgid "Common Proportion"
-msgstr "Proportions communes"
+msgstr "Proportion communes"
 
 msgid "Uncommon Proportion"
-msgstr "Des proportions peu communes"
+msgstr "Des proportion peu communes"
 
 msgid "Lock Resolution Ratio"
 msgstr "Rapport de résolution de verrouillage"
@@ -95,7 +110,56 @@ msgstr "Verrouiller la résolution Y pour la sélection"
 msgid "Lock the resolution Y, and set the resolution X when the scale is selected."
 msgstr "Verrouille la résolution Y et définit la résolution X lorsque l'échelle est sélectionnée."
 
-# ----
+# ---
+
+msgid "Resolution Format Preset"
+msgstr "Préréglage du format de résolution"
+
+msgid "Resolution Proportion Preset"
+msgstr "Préréglage de proportion de résolution"
+
+msgid "Name"
+msgstr "Nom"
+
+msgid "Name"
+msgstr "Nom"
+
+msgid "Show"
+msgstr "Afficher"
+
+msgid "Show in Dropdown"
+msgstr "Afficher dans la liste déroulante"
+
+msgid "Resolution X"
+msgstr "Résolution X"
+
+msgid "Resolution Y"
+msgstr "Résolution Y"
+
+msgid "Proportion X"
+msgstr "Proportion X"
+
+msgid "Proportion Y"
+msgstr "Proportion Y"
+
+# ---
+
+msgid "Add a custom preset"
+msgstr "Ajouter un préréglage personnalisé"
+
+msgid "Remove the selected custom preset"
+msgstr "Supprimer le préréglage personnalisé sélectionné"
+
+msgid "Move the selected preset"
+msgstr "Déplacer le préréglage sélectionné"
+
+msgid "Resolution Preset Menu"
+msgstr "Menu des préréglages de résolution"
+
+msgid "Proportion Preset Menu"
+msgstr "Menu des préréglages de proportion"
+
+# ---
 
 msgid "360p is a common format for low-resolution video, often used for web videos and mobile devices."
 msgstr "360p est un format courant pour la vidéo basse résolution, souvent utilisé dans les vidéos Web et les appareils mobiles."
@@ -224,3 +288,41 @@ msgstr "Doubler la taille"
 msgctxt "Operator"
 msgid "Swap X/Y"
 msgstr "Inverser X/Y"
+
+# ---
+
+msgctxt "Operator"
+msgid "Add Custom Preset"
+msgstr "Ajouter un préréglage personnalisé"
+
+msgctxt "Operator"
+msgid "Remove Custom Preset"
+msgstr "Supprimer le préréglage personnalisé"
+
+msgctxt "Operator"
+msgid "Move Preset"
+msgstr "Déplacer le préréglage"
+
+msgctxt "Operator"
+msgid "Move to Top"
+msgstr "Déplacer en haut"
+
+msgctxt "Operator"
+msgid "Move to Bottom"
+msgstr "Déplacer en bas"
+
+msgctxt "Operator"
+msgid "Show All"
+msgstr "Tout afficher"
+
+msgctxt "Operator"
+msgid "Hide All"
+msgstr "Tout masquer"
+
+msgctxt "Operator"
+msgid "Invert All Visibility"
+msgstr "Inverser la visibilité de tous"
+
+msgctxt "Operator"
+msgid "Delete All Custom Presets"
+msgstr "Tout supprimer les préréglages personnalisés"

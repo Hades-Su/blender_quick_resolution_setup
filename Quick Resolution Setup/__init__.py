@@ -20,36 +20,73 @@ Created by 苏冥(Hades Su)
 bl_info = {
     "name": "Quick Resolution Setup",
     "author": "苏冥(Hades Su)",
-    "version": (1, 1, 0),
+    "version": (2, 0, 0),
     "blender": (2, 80, 0),
     "category": "Render",
+    # "wiki_url": "",  # 插件的文档URL
     "doc_url": "https://github.com/Hades-Su/blender_quick_resolution_setup",
-    "tracker_url": "https://github.com/Hades-Su/blender_quick_resolution_setup/issues",
+    "tracker_url": "https://github.com/Hades-Su/blender_quick_resolution_setup/issues",  # 插件的bug跟踪URL
     "description": "Adjust camera resolution quickly, automatically and easily.",
     "location": "Properties > Render > Format",
 }
 
 import bpy
 import math
-from . import addon_prefs, translation
+import sys
+from . import addon_prefs, translation, preset_management
+
+
+# 可用
+# 在【输出属性】面板的【格式】子面板中添加子面板
+
+# v4
+"""
+1.监听参数变化的方式从bpy.app.handlers改成bpy.msgbus
+# bpy.app.handlers.depsgraph_update_post.append(qcr_update_resolution)
+# subscribe_to = bpy.types.Scene, "qcr_lock_proportion"
+subscribe_to = bpy.types.RenderSettings, "resolution_x"
+bpy.msgbus.subscribe_rna(
+    key=subscribe_to,
+    owner=object(),
+    args=(),
+    notify=qcr_update_select,
+)
+2.判断选项是否为default，是则跳过
+3.将属性都收入PropertyGroup
+4.修复消息订阅与下拉框选中事件之间形成的死循环BUG
+5.增加N面板
+6.增加预设管理列表
+"""
+
+# 两种模式
+# 1.设置分辨率比例：基于x将y的值设置为指定比例，也就是按比例设置，比如原来16x15，要设置为16:9，那么就是将y设置为9
+# 2.设置分辨率尺寸(大小)：另一个就是固定分辨率，按钮是16:9，那么不管x和y是多少，都设置为1920x1080
 
 # =========================================================
 
 # -- 初始化下拉框内容 [["Group Name", [((1920, 1080), ("1920x1080", "1920x1080", "...")), ...], ...]
-# -- Initialize the drop-down box content
+# -> [(值, (键, 名, 描述))]
 
 # 下拉框"分辨率格式"选项列表内容
-# Contents of the drop-down box "Resolution format" option list
 qcr_resolution_items = [
-    ["Common Format", [
+    # ["", [
+    #     (None, ("default1", "Select Format", "")),
+    #     None,
+    #     (None, ("default2", "Select Format", "")),
+    # ]], 
+    # ["Default", [
+    #     (None, ("default", "Select Format", "")),
+    # ]], 
+    ["Custom Format", [  # 选项分组名称：自定义格式
         (None, ("default", "Select Format", "")),
-        None,
+    ]], 
+    ["Common Format", [  # 选项分组名称：常用的格式
         ((640, 360), ("640x360", "H: 640 x 360 (360P)", "360p is a common format for low-resolution video, often used for web videos and mobile devices.")), 
         ((720, 480), ("720x480", "H: 720 x 480 (480P)", "480p is a common resolution for standard definition video.")), 
         ((1280, 720), ("1280x720", "H: 1280 x 720 (720P)", "720p, also known as 720i, is the standard resolution for high definition, suitable for small displays such as mobile phones and tablets.")), 
         ((1920, 1080), ("1920x1080", "H: 1920 x 1080 (1080P)", "1080p, also known as 1080i, is the standard resolution of Full HD and is the most widely used, suitable for most computer monitors and TVs.")), 
-        ((2560, 1440), ("2560x1440", "H: 2560 x 1440 (1440P/‌2K)", "1440p, also known as 2k, is a resolution between 1080p and 4K, suitable for professional users to perform fine processing of graphics and video content, while also providing an excellent gaming experience‌.")), 
-        ((3840, 2160), ("3840x2160", "H: 3840 x 2160 (2160P/‌4K)", "2160p, also known as 4k, is the standard resolution for ultra-high definition and is widely used in fields such as professional graphic design, video editing, and high-definition movies.")), 
+        ((2560, 1440), ("2560x1440", "H: 2560 x 1440 (2K)", "1440p, also known as 2k, is a resolution between 1080p and 4K, suitable for professional users to perform fine processing of graphics and video content, while also providing an excellent gaming experience.")),
+        ((3840, 2160), ("3840x2160", "H: 3840 x 2160 (4K)", "2160p, also known as 4k, is the standard resolution for ultra-high definition and is widely used in fields such as professional graphic design, video editing, and high-definition movies.")),
         ((5120, 2880), ("5120x2880", "H: 5120 x 2880 (5K)", "5K is suitable for fields such as professional graphic design, video editing and photography, providing higher image quality and detail performance than 4K.")), 
         ((7680, 4320), ("7680x4320", "H: 7680 x 4320 (8K)", "8K is the current highest resolution display standard, suitable for experimental purposes and high-end applications, providing extremely high image quality‌.")), 
         None,
@@ -57,13 +94,13 @@ qcr_resolution_items = [
         ((480, 720), ("480x720", "V: 480 x 720", "")), 
         ((720, 1280), ("720x1280", "V: 720 x 1280", "")), 
         ((1080, 1448), ("1080x1448", "V: 1080 x 1448", "")), 
-        ((1080, 1920), ("1080x1920", "V: 1080 x 1920", "")),
+        ((1080, 1920), ("1080x1920", "V: 1080 x 1920", "")),  # 1080p通常指的是1920x1080的分辨率，因为这种分辨率下的视频具有宽屏效果，且像素数较高，能够提供清晰、细腻的画质。1080x1920的分辨率通常被称为“竖屏1080p”或“1080p竖屏”，以区别于传统的1920x1080宽屏1080p分辨率。
         None,
         ((100, 100), ("100x100", "S: 100 x 100", "")), 
         ((512, 512), ("512x512", "S: 512 x 512", "It is commonly used in areas such as video generation and editing, super-resolution video enhancement, etc. in generative video tools.")), 
         ((1024, 1024), ("1024x1024", "S: 1024 x 1024", "Commonly used in areas such as generative video tools, ultra-high-definition video applications, infrared thermal imagers, convolutional neural network applications, and full-body image generation.")), 
     ]], 
-    ["Uncommon Format", [
+    ["Uncommon Format", [  # 选项分组名称：不常用的格式
         ((1998, 1080), ("1998x1080", "H: 1998 x 1080", "")), 
         ((2534, 1080), ("2534x1080", "H: 2534 x 1080", "")), 
         ((1920, 960), ("1920x960", "H: 1920 x 960", "For editing monoscopic equirectangular VR files in 1920h x 960v 2:1 video format.")), 
@@ -84,11 +121,11 @@ qcr_resolution_items = [
     ]], 
 ]
 # 下拉框"分辨率比例"选项列表内容
-# Contents of the drop-down box "Resolution ratio" option list
 qcr_proportion_items = [
-    ["Common Proportion", [
+    ["Custom Proportion", [  # 选项分组名称：自定义比例
         (None, ("default", "Custom", "")),
-        None,
+    ]], 
+    ["Common Proportion", [  # 选项分组名称：常用的比例
         ((1, 1), ("1x1", "1 : 1", "Square ratio, suitable for icons, logos, social media avatars, etc. Common resolution formats: 100x100, 512x512, 1024x1024.")),
         None,
         ((2, 3), ("2x3", "2 : 3", "Portrait ratio, suitable for mobile phone photography, social media vertical video and other scenes. Common resolution formats: 640x960, 1080x1620, 1280x1920.")),
@@ -99,7 +136,7 @@ qcr_proportion_items = [
         ((16, 9), ("16x9", "16 : 9", "Horizontal screen ratio, suitable for movies, TV shows, computer monitors, smart phones, etc. Common resolution formats: 1280x720, 1920x1080, 2560x1440.")),
         ((21, 9), ("21x9", "21 : 9", "Ultra-wide screen ratio, suitable for movies, games, professional displays, etc. Common resolution formats: 2560x1080, 3440x1440, 3840x1600.")),
     ]], 
-    ["Uncommon Proportion", [
+    ["Uncommon Proportion", [  # 选项分组名称：不常用的比例
         ((1, 2), ("1x2", "1 : 2", "Long strip ratio, suitable for banner ads, web design and other scenarios. Common resolution formats: 100x200, 200x400, 500x1000.")),
         ((1, 3), ("1x3", "1 : 3", "Long strip ratio, suitable for banner ads, web design and other scenarios. Common resolution formats: 100x300, 200x600, 500x1500.")),
         ((9, 14), ("9x14", "9 : 14", "Vertical screen ratio, suitable for scenes such as mobile phone videos and social media vertical screen videos. Common resolution formats: 1080x1680, 1280x1920, 1440x2240.")),
@@ -112,54 +149,30 @@ qcr_proportion_items = [
         ((14, 9), ("14x9", "14 : 9", "Ultra-wide screen ratio, suitable for movies, games, professional displays, etc. Common resolution formats: 1920x1080, 2560x1440, 3840x2160.")),
         ((16, 10), ("16x10", "16 : 10", "Ultra-wide screen ratio, suitable for movies, games, professional displays, etc. Common resolution formats: 1280x800, 1600x1000, 2560x1600.")),
         None,
-        ((1.850000023841858, 1), ("1.85x1", "1.85 : 1", "")),
+        ((1.850000023841858, 1), ("1.85x1", "1.85 : 1", "")),  # 1998x1080
         ((2.333333333333333, 1), ("4.5k", "4.5k (2.33 : 1)", "2.3333~x1")), 
-        ((2.3462962962962962962962962962963, 1), ("2.35x1", "2.35 : 1", "")),
+        ((2.3462962962962962962962962962963, 1), ("2.35x1", "2.35 : 1", "")),  # 2534x1080
         ((2.390000104904175, 1), ("2.39x1", "2.39 : 1", "")),
-        ((1, 2.1648148148148148148148148148148), ("1x2.16", "5.8''", "")),
+        ((1, 2.1648148148148148148148148148148), ("1x2.16", "5.8''", "")),  # 1080x2338
     ]], 
 ]
 
 # -- 转换结构
-# -- Conversion structure
-# 转成符合EnumProperty的结构 [("", "Group Name", ""), ("1920x1080", "1920x1080", "..."), None, ...]
-# Convert to a structure that conforms to EnumProperty
+# 转成符合EnumProperty的结构 [("", "Group Name", ""), ("1920x1080", "H: 1920 x 1080 (1080P)", "1080p, also known ..."), None, ...]
 
 # 分辨率格式选项列表
-# List of resolution format options
-qcr_resolution_setup_items = []
-for group_items in qcr_resolution_items:
-    group = group_items[0]
-    if group:
-        qcr_resolution_setup_items.append(("", group, ""))
-    for item in group_items[1]:
-        if item:
-            qcr_resolution_setup_items.append(item[1])
-        else:
-            qcr_resolution_setup_items.append(None)
+qcr_resolution_setup_items = [item[1] if item else None for group_items in qcr_resolution_items if group_items[0] != "Custom Format" for item in group_items[1]]
 
 # 分辨率比例选项列表
-# List of resolution scale options
-qcr_proportion_select_items = []
-for group_items in qcr_proportion_items:
-    group = group_items[0]
-    if group:
-        qcr_proportion_select_items.append(("", group, ""))
-    for item in group_items[1]:
-        if item:
-            qcr_proportion_select_items.append(item[1])
-        else:
-            qcr_proportion_select_items.append(None)
+qcr_proportion_select_items = [item[1] if item else None for group_items in qcr_proportion_items if group_items[0] != "Custom Proportion" for item in group_items[1]]
 
 # -- 转换结构
-# -- Conversion structure
-# 将所有非None选项的值都筛选出来 {"1920x1080": (1920, 1080), ...}
-# Filter out all non-None option values
+# 将所有非None选项的值都筛选出来 {"default": None, "1920x1080": (1920, 1080), ...}
 qcr_resolution_options = {item[1][0]: item[0] for group_items in qcr_resolution_items for item in group_items[1] if item}
 qcr_proportion_options = {item[1][0]: item[0] for group_items in qcr_proportion_items for item in group_items[1] if item}
-
+preset_management.init(qcr_resolution_items, qcr_proportion_items)
+# 保留原有的预设键名、显示名称和小数比例精度。
 # 初始化历史分辨率及比例记录
-# Initialize historical resolution and scale records
 qcr_pre_px = 0
 qcr_pre_py = 0
 qcr_aspect_ratio = 0.0
@@ -167,220 +180,321 @@ qcr_aspect_ratio = 0.0
 # =========================================================
 
 # -- 消息订阅 --
-# -- msg subscribe --
 
-# Subscribe to resolution messages
+
+def _qcr_sync_presets(*_args):
+    if not isinstance(bpy.data, bpy.types.BlendData):
+        return
+    for scene in bpy.data.scenes:
+        if getattr(scene, "qcr_properties", None) is not None:
+            preset_management._restore_scene(scene)
+            preset_management.select_default_from_resolution(scene)
+
+
+def _qcr_delayed_sync():
+    """注册完成后再填充当前场景的预设。"""
+    _qcr_sync_presets()
+    return None
+
+
+# 订阅分辨率消息
+
 def subscribe_to_resolution(prop_name, notify, args=()):
     key = (bpy.types.RenderSettings, prop_name)
     bpy.msgbus.subscribe_rna(
         key=key,
-        owner=object(),
+        owner=bpy.app.driver_namespace.setdefault('qcr_resolution_subscriptions', object()),
         args=args,
         notify=notify,
     )
 
-# Unsubscribe
+
 def unsubscribe_to_resolution():
-    bpy.msgbus.clear_by_owner(object())
+    owner = bpy.app.driver_namespace.pop('qcr_resolution_subscriptions', None)
+    if owner is not None:
+        bpy.msgbus.clear_by_owner(owner)
 
-# =========================================================
 
-# -- 消息订阅监听事件 --
-# -- Message subscription monitoring events --
+def _proportion_mode(props):
+    return bool(props.qcr_lock_resolution_x or props.qcr_lock_resolution_y)
 
-# 实时按分辨率更新下拉框选项
-# Update drop-down box options in real time according to resolution
+
+def _push_setting_locks(props):
+    props['_qcr_setting_locks'] = props.get('_qcr_setting_locks', 0) + 1
+
+
+def _pop_setting_locks(props):
+    count = props.get('_qcr_setting_locks', 0) - 1
+    if count > 0:
+        props['_qcr_setting_locks'] = count
+    elif '_qcr_setting_locks' in props:
+        del props['_qcr_setting_locks']
+
+def _qcr_parameters(scene):
+    key = scene.as_pointer()
+    x, y, ratio = qcr_pre_px_py.get(key, (0, 0, 0.0))
+    props = scene.qcr_properties
+    if _proportion_mode(props) and (not ratio or (x, y) != (qcr_pre_px, qcr_pre_py)):
+        ratio = qcr_aspect_ratio
+    qcr_pre_px_py[key] = (x, y, ratio)
+    return x, y, ratio
+
+
 def qcr_update_select():
-    if bpy.context.scene.qcr_properties.qcr_lock_proportion:
-        global qcr_pre_px, qcr_pre_py
+    render = bpy.context.scene.render
+    if render.resolution_x > 65535 or render.resolution_y > 65535:
+        return
+    _qcr_resolution_changed()
 
-        render_settings = bpy.context.scene.render
-        qcr_px = render_settings.resolution_x
-        qcr_py = render_settings.resolution_y
 
-        if qcr_px != qcr_pre_px and qcr_py == qcr_pre_py and qcr_aspect_ratio:
-            qcr_new_py = int(math.ceil(qcr_px / qcr_aspect_ratio))
-            render_settings.resolution_y = qcr_new_py
-            qcr_pre_px = qcr_px
-            qcr_pre_py = qcr_new_py
-        elif qcr_px == qcr_pre_px and qcr_py != qcr_pre_py and qcr_aspect_ratio:
-            qcr_new_px = int(math.ceil(qcr_py * qcr_aspect_ratio))
-            render_settings.resolution_x = qcr_new_px
-            qcr_pre_px = qcr_new_px
-            qcr_pre_py = qcr_py
-        else:
-            pass
-    else:
-        render_settings = bpy.context.scene.render
-        qcr_px = render_settings.resolution_x
-        qcr_py = render_settings.resolution_y
+def _qcr_resolution_changed():
+    scene = bpy.context.scene
+    props = scene.qcr_properties
+    prev_x, prev_y, prev_aspect = _qcr_parameters(scene)
+    render = scene.render
+    x, y = render.resolution_x, render.resolution_y
 
-        if qcr_px != qcr_pre_px or qcr_py != qcr_pre_py:
-            qcr_pxpy = f"{qcr_px}x{qcr_py}"  # e.g.640x360
-            if qcr_pxpy in qcr_resolution_options.keys():
-                bpy.context.scene.qcr_properties.qcr_resolution_setup = qcr_pxpy
-            else:
-                bpy.context.scene.qcr_properties.qcr_resolution_setup = "default"
+    if _proportion_mode(props):
+        if prev_aspect and x != prev_x and y == prev_y:
+            y = math.ceil(x / prev_aspect)
+            render.resolution_y = y
+            qcr_pre_px_py[scene.as_pointer()] = (x, y, prev_aspect)
+        elif prev_aspect and x == prev_x and y != prev_y:
+            x = math.ceil(y * prev_aspect)
+            render.resolution_x = x
+            qcr_pre_px_py[scene.as_pointer()] = (x, y, prev_aspect)
+    elif x != prev_x or y != prev_y:
+        qcr_pre_px_py[scene.as_pointer()] = (x, y, 0.0)
+        name = f'{x}x{y}'
+        row = preset_management._find(props, 'resolutions', name)
+        target = name if preset_management._visible(row) else 'default'
+        if props.qcr_resolution_setup != target:
+            props.qcr_resolution_setup = target
 
-# -- 控件触发事件 --
-# -- Control triggers events --
 
-# 选择分辨率比例（16x9）
-# Select resolution ratio (16x9)
-# “分辨率比例下拉框”选择时触发事件
-# Trigger event when selecting "resolution ratio drop-down box"
 def qcr_update_proportion_select(self, context):
-    qcr_proportion_selected = bpy.context.scene.qcr_properties.qcr_proportion_select
-    if qcr_proportion_selected in qcr_proportion_options.keys():
-        qcr_proportion_option_selected = qcr_proportion_options[qcr_proportion_selected]
-        if qcr_proportion_option_selected and len(qcr_proportion_option_selected) == 2:
-            global qcr_aspect_ratio
-            global qcr_pre_px, qcr_pre_py
+    if not preset_management._is_owner(self) or isinstance(self, bpy.types.Scene):
+        return
+    if preset_management._is_quiet(self):
+        return
 
-            qcr_aspect_ratio = float(qcr_proportion_option_selected[0] / qcr_proportion_option_selected[1])
+    row = preset_management._find(self, 'proportions', self.qcr_proportion_select)
+    if not preset_management._visible(row):
+        return
 
-            qcr_px = bpy.context.scene.render.resolution_x
-            qcr_py = bpy.context.scene.render.resolution_y
-            qcr_lock_resolution_x_enabled = bpy.context.scene.qcr_properties.qcr_lock_resolution_x
-            qcr_lock_resolution_y_enabled = bpy.context.scene.qcr_properties.qcr_lock_resolution_y
-            if qcr_lock_resolution_x_enabled and not qcr_lock_resolution_y_enabled and qcr_aspect_ratio:
-                qcr_new_py = int(math.ceil(qcr_px / qcr_aspect_ratio))
-                bpy.context.scene.render.resolution_y = qcr_new_py
-                qcr_pre_px = qcr_px
-                qcr_pre_py = qcr_new_py
-            elif not qcr_lock_resolution_x_enabled and qcr_lock_resolution_y_enabled and qcr_aspect_ratio:
-                qcr_new_px = int(math.ceil(qcr_py * qcr_aspect_ratio))
-                bpy.context.scene.render.resolution_x = qcr_new_px
-                qcr_pre_px = qcr_new_px
-                qcr_pre_py = qcr_py
-    else:
-        pass
+    w, h = row.ratio
+    if not w or not h:
+        return
 
-# 选择分辨率格式（1080p = 1920x1080）
-# Select the resolution format (1080p = 1920x1080)
-# “分辨率格式下拉框”选择时触发事件
-# Trigger event when selecting "resolution format drop-down box"
-def qcr_update_resolution_setup(self, context):
-    qcr_format_selected = bpy.context.scene.qcr_properties.qcr_resolution_setup
-
-    if qcr_format_selected in qcr_resolution_options.keys():
-        qcr_resolution_option_selected = qcr_resolution_options[qcr_format_selected]
-        if qcr_resolution_option_selected and len(qcr_resolution_option_selected) == 2:
-            global qcr_pre_px, qcr_pre_py
-
-            qcr_px, qcr_py = qcr_resolution_option_selected
-
-            bpy.context.scene.render.resolution_x = qcr_px
-            bpy.context.scene.render.resolution_y = qcr_py
-            qcr_pre_px = qcr_px
-            qcr_pre_py = qcr_py
-    else:
-        pass
-
-# 复选框勾选事件
-# Checkbox check event
-def qcr_check_lock_proportion(self, context):
-    global qcr_pre_px, qcr_pre_py
     global qcr_aspect_ratio
+    qcr_aspect_ratio = w / h
 
-    qcr_px = bpy.context.scene.render.resolution_x
-    qcr_py = bpy.context.scene.render.resolution_y
+    scene = self.id_data
+    if not isinstance(scene, bpy.types.Scene):
+        scene = bpy.context.scene
 
-    if bpy.context.scene.qcr_properties.qcr_lock_proportion:
-        # 将当前分辨率和分辨率比例保存(初始化)为历史记录
-        # Save (initialize) the current resolution and resolution ratio as history
-        qcr_pre_px = qcr_px
-        qcr_pre_py = qcr_py
-        qcr_aspect_ratio = qcr_px / qcr_py
+    render = scene.render
+    lock_x, lock_y = self.qcr_lock_resolution_x, self.qcr_lock_resolution_y
 
-        # 根据"当前分辨率比例"更新比例下拉框选项
-        # Update the scale drop-down box options according to the "current resolution scale"
-        qcr_pxpy_gcd = math.gcd(qcr_px, qcr_py)
-        qcr_axay = f"{int(qcr_px / qcr_pxpy_gcd)}x{int(qcr_py / qcr_pxpy_gcd)}"  # e.g.16x9
-        if qcr_axay in qcr_proportion_options:
-            bpy.context.scene.qcr_properties.qcr_proportion_select = qcr_axay
-        else:
-            bpy.context.scene.qcr_properties.qcr_proportion_select = "default"
+    if lock_x and not lock_y:
+        x = render.resolution_x
+        y = math.ceil(x / qcr_aspect_ratio)
+        qcr_pre_px_py[scene.as_pointer()] = (x, y, qcr_aspect_ratio)
+        render.resolution_y = y
+
+    elif lock_y and not lock_x:
+        y = render.resolution_y
+        x = math.ceil(y * qcr_aspect_ratio)
+        qcr_pre_px_py[scene.as_pointer()] = (x, y, qcr_aspect_ratio)
+        render.resolution_x = x
+
+    scene.update_tag()
+
+
+def qcr_update_resolution_setup(self, context):
+    if not preset_management._is_owner(self) or isinstance(self, bpy.types.Scene):
+        return
+    if preset_management._is_quiet(self):
+        return
+
+    row = preset_management._find(self, 'resolutions', self.qcr_resolution_setup)
+    if not preset_management._visible(row):
+        return
+
+    scene = self.id_data
+    if not isinstance(scene, bpy.types.Scene):
+        scene = bpy.context.scene
+
+    x, y = row.value
+    scene.render.resolution_x = x
+    scene.render.resolution_y = y
+    qcr_pre_px_py[scene.as_pointer()] = (
+        x, y, qcr_aspect_ratio if _proportion_mode(self) else 0.0
+    )
+    scene.update_tag()
+
+
+def _is_applied(props, kind, key):
+    field = 'qcr_resolution_setup' if kind == 'resolutions' else 'qcr_proportion_select'
+    return key != 'default' and not preset_management._is_quiet(props) and getattr(props, field) == key
+
+
+def _apply_row(scene, kind, key):
+    props = scene.qcr_properties
+    if preset_management._is_quiet(props) or not _is_applied(props, kind, key):
+        return
+    if kind == 'resolutions':
+        qcr_update_resolution_setup(props, None)
     else:
-        # 将分辨率和比例初始化
-        # Initialize the resolution and scale
-        qcr_pre_px = 0
-        qcr_pre_py = 0
-        qcr_aspect_ratio = 0.0
+        qcr_update_proportion_select(props, None)
+        if _proportion_mode(props):
+            qcr_update_select()
 
-        # 设置分辨率格式下拉框选项的值
-        # Set the value of the resolution format drop-down box option
-        qcr_pxpy = f"{qcr_px}x{qcr_py}"  # e.g.640x360
-        if qcr_pxpy in qcr_resolution_options.keys():
-            bpy.context.scene.qcr_properties.qcr_resolution_setup = qcr_pxpy
+
+def _qcr_apply_row(scene, kind, key):
+    _apply_row(scene, kind, key)
+
+
+def _qcr_after_hide(props, kind, key):
+    global qcr_aspect_ratio
+    scene = props.id_data
+    field = 'qcr_resolution_setup' if kind == 'resolutions' else 'qcr_proportion_select'
+    if kind == 'proportions':
+        scene['_qcr_removed_aspect'] = _qcr_field_aspect(props, key)
+        props['_qcr_quiet'] = True
+        try:
+            props.qcr_proportion_select = 'default'
+        finally:
+            del props['_qcr_quiet']
+        if _proportion_mode(props):
+            qcr_aspect_ratio = scene.get('_qcr_removed_aspect', 0.0)
+            qcr_pre_px_py[scene.as_pointer()] = (
+                scene.render.resolution_x,
+                scene.render.resolution_y,
+                qcr_aspect_ratio,
+            )
+    elif not _proportion_mode(props) and getattr(props, field) == key:
+        props.qcr_resolution_setup = 'default'
+        qcr_update_select()
+
+
+def _qcr_after_remove(scene, kind, key):
+    global qcr_aspect_ratio
+    props = scene.qcr_properties
+    removed_aspect = scene.get('_qcr_removed_aspect', 0.0) or _qcr_field_aspect(props, key)
+    props['_qcr_quiet'] = True
+    try:
+        if kind == 'proportions':
+            render = scene.render
+            x, y = render.resolution_x, render.resolution_y
+            if _proportion_mode(props):
+                if not removed_aspect:
+                    removed_aspect = qcr_aspect_ratio
+                qcr_pre_px_py[scene.as_pointer()] = (x, y, removed_aspect)
+                if removed_aspect:
+                    qcr_aspect_ratio = removed_aspect
+            props.qcr_proportion_select = 'default'
         else:
-            bpy.context.scene.qcr_properties.qcr_resolution_setup = "default"
+            props.qcr_resolution_setup = 'default'
+            if not _proportion_mode(props):
+                qcr_update_select()
+    finally:
+        del props['_qcr_quiet']
 
-# 选中比例时是否设置分辨率X
-# Whether to set resolution X when selecting a scale
+
+def _qcr_field_aspect(props, key):
+    if key == 'default':
+        return qcr_aspect_ratio
+    row = preset_management._find(props, 'proportions', key)
+    return row.ratio[0] / row.ratio[1] if row is not None else 0.0
+
+
+def _setting_locks(props):
+    return bool(props.get('_qcr_setting_locks', 0))
+
+
+def qcr_check_lock_proportion(self, context):
+    _qcr_lock_changed(self, self.id_data)
+
+
+def _qcr_lock_changed(props, scene):
+    global qcr_aspect_ratio
+    render = scene.render
+
+    if _proportion_mode(props):
+        x, y = render.resolution_x, render.resolution_y
+        qcr_aspect_ratio = x / y if y else 0.0
+        qcr_pre_px_py[scene.as_pointer()] = (x, y, qcr_aspect_ratio)
+    else:
+        qcr_pre_px_py[scene.as_pointer()] = (0, 0, 0.0)
+
+    if not _setting_locks(props):
+        preset_management.select_default_from_resolution(scene)
+
+    _tag_redraw_all_areas()
+
+
 def qcr_check_lock_resolution_x(self, context):
-    if bpy.context.scene.qcr_properties.qcr_lock_resolution_x:
-        if bpy.context.scene.qcr_properties.qcr_lock_resolution_y:
-            bpy.context.scene.qcr_properties.qcr_lock_resolution_y = False
+    props = self.id_data.qcr_properties
+    _push_setting_locks(props)
+    try:
+        if props.qcr_lock_resolution_x and props.qcr_lock_resolution_y:
+            props.qcr_lock_resolution_y = False
+    finally:
+        _pop_setting_locks(props)
+    _qcr_lock_changed(props, self.id_data)
 
-# 选中比例时是否设置分辨率Y
-# Whether to set the resolution Y when selecting the scale
+
 def qcr_check_lock_resolution_y(self, context):
-    if bpy.context.scene.qcr_properties.qcr_lock_resolution_y:
-        if bpy.context.scene.qcr_properties.qcr_lock_resolution_y:
-            bpy.context.scene.qcr_properties.qcr_lock_resolution_x = False
+    props = self.id_data.qcr_properties
+    _push_setting_locks(props)
+    try:
+        if props.qcr_lock_resolution_y and props.qcr_lock_resolution_x:
+            props.qcr_lock_resolution_x = False
+    finally:
+        _pop_setting_locks(props)
+    _qcr_lock_changed(props, self.id_data)
 
-# =========================================================
 
-# 自定义属性
-# Custom properties
+def _qcr_set_resolution_name(prop, name):
+    prop.qcr_resolution_setup = name
+
+
+def _qcr_set_proportion_name(prop, name):
+    prop.qcr_proportion_select = name
+
+
 class QCR_Properties(bpy.types.PropertyGroup):
-    # 分辨率格式设置
-    # Resolution format settings
-    qcr_resolution_setup: bpy.props.EnumProperty(
-        name="Setup Resolution",
-        description="Setup resolution.", 
-        items=qcr_resolution_setup_items,
-        default="default",
-        update=qcr_update_resolution_setup,
-    )
-    # 分辨率比例选择
-    # Resolution ratio selection
-    qcr_proportion_select: bpy.props.EnumProperty(
-        name="Select Proportion",
-        description="Select proportion.", 
-        items=qcr_proportion_select_items,
-        default="default",
-        update=qcr_update_proportion_select,
-    )
-    # 锁定分辨率比例
-    # Lock resolution ratio
-    qcr_lock_proportion: bpy.props.BoolProperty(
-        name="Lock Resolution Ratio", 
-        description="Lock resolution ratio.",
-        default=False,
-        update=qcr_check_lock_proportion,
-    )
-    # 选中比例时设置分辨率X
-    # Set resolution X when scale is selected
-    qcr_lock_resolution_x: bpy.props.BoolProperty(
-        name="Lock Resolution X to Selected", 
-        description="Lock the resolution X, and set the resolution Y when the scale is selected.",
-        default=False,
-        update=qcr_check_lock_resolution_x,
-    )
-    # 选中比例时设置分辨率Y
-    # Set the resolution Y when the scale is selected
-    qcr_lock_resolution_y: bpy.props.BoolProperty(
-        name="Lock Resolution Y to Selected", 
-        description="Lock the resolution Y, and set the resolution X when the scale is selected.",
-        default=False,
-        update=qcr_check_lock_resolution_y,
-    )
-# =========================================================
+    qcr_resolution_setup: bpy.props.EnumProperty(name='Setup Resolution', items=preset_management._enum, default=0, update=qcr_update_resolution_setup)
+    qcr_proportion_select: bpy.props.EnumProperty(name='Select Proportion', items=preset_management._ratio_enum, default=0, update=qcr_update_proportion_select)
+    resolutions: bpy.props.CollectionProperty(type=preset_management.QCR_ResolutionItem)
+    proportions: bpy.props.CollectionProperty(type=preset_management.QCR_ProportionItem)
+    resolution_list_index: bpy.props.IntProperty(default=0, min=-1, options={'SKIP_SAVE'})
+    proportion_list_index: bpy.props.IntProperty(default=0, min=-1, options={'SKIP_SAVE'})
+    qcr_lock_proportion: bpy.props.BoolProperty(name='Lock', default=False, update=qcr_check_lock_proportion)
+    qcr_lock_resolution_x: bpy.props.BoolProperty(name='X', default=False, update=qcr_check_lock_resolution_x)
+    qcr_lock_resolution_y: bpy.props.BoolProperty(name='Y', default=False, update=qcr_check_lock_resolution_y)
 
-# 创建按钮事件处理函数
-# Create a button event handler
+
+
+qcr_npanel_preset_classes = (preset_management.QCR_ResolutionListPanel, preset_management.QCR_ProportionListPanel)
+_qcr_npanel_registered = False
+_qcr_npanel_registered_classes = []
+_qcr_panel_instances = {}
+qcr_pre_px_py = {}
+
+
+def _remember_scene(scene):
+    qcr_pre_px_py[scene.as_pointer()] = (0, 0, 0.0)
+
+
+def _callback_scene():
+    scene = bpy.context.scene
+    qcr_pre_px_py.setdefault(scene.as_pointer(), (0, 0, 0.0))
+    return scene
+
+
+# 订阅分辨率消息
 class QCR_ButtonOperator(bpy.types.Operator):
     bl_idname = "qcr.render_format_setup"
     bl_label = "Render Format Setup"
@@ -390,159 +504,447 @@ class QCR_ButtonOperator(bpy.types.Operator):
     mode: bpy.props.IntProperty()
 
     def execute(self, context):
-        global qcr_pre_px, qcr_pre_py
         global qcr_aspect_ratio
 
-        qcr_px = bpy.context.scene.render.resolution_x
-        qcr_py = bpy.context.scene.render.resolution_y
+        qcr_px = context.scene.render.resolution_x
+        qcr_py = context.scene.render.resolution_y
 
-        if self.mode == 1:  # 调换 (Swap)
-            bpy.context.scene.render.resolution_x = qcr_py
-            bpy.context.scene.render.resolution_y = qcr_px
-            qcr_pre_px = qcr_py
-            qcr_pre_py = qcr_px
+        # print(context.scene.render.resolution_x, context.scene.render.resolution_y)
+        if self.mode == 1:  # 调换
+            context.scene.render.resolution_x = qcr_py
+            context.scene.render.resolution_y = qcr_px
 
-            if bpy.context.scene.qcr_properties.qcr_lock_proportion:
+            # 判断是否处于锁定比例状态下
+            if _proportion_mode(context.scene.qcr_properties):
+                # -- 如果处于锁定比例的状态下，调换之后也要重新计算比例
                 qcr_aspect_ratio = qcr_py / qcr_px
+                # -- 如果处于锁定比例的状态下，调换之后也要重新更新下拉框选项
+                # 获取当前分辨率的(最大)公约数 1920x1080的公约数是120，也就是1920/120=16、1080/120=9，所以最小比例是16x9
                 qcr_pxpy_gcd = math.gcd(qcr_py, qcr_px)
                 qcr_axay = f"{int(qcr_py / qcr_pxpy_gcd)}x{int(qcr_px / qcr_pxpy_gcd)}"  # e.g.9x16
+                qcr_pre_px_py[context.scene.as_pointer()] = (qcr_py, qcr_px, qcr_aspect_ratio)
                 if qcr_axay in qcr_proportion_options.keys():
-                    bpy.context.scene.qcr_properties.qcr_proportion_select = qcr_axay
+                    preset_management._refresh_menu(context.scene.qcr_properties, "proportions")
+                    if preset_management._visible(preset_management._find(context.scene.qcr_properties, "proportions", qcr_axay)):
+                        _qcr_set_proportion_name(context.scene.qcr_properties, qcr_axay)
+                    else:
+                        _qcr_set_proportion_name(context.scene.qcr_properties, 'default')
             else:
+                # 根据"当前分辨率"更新格式下拉框选项
+                qcr_pre_px_py[context.scene.as_pointer()] = (qcr_py, qcr_px, 0.0)
                 qcr_pxpy = f"{qcr_py}x{qcr_px}"  # e.g.640x360
-                if qcr_pxpy in qcr_resolution_options.keys():
-                    bpy.context.scene.qcr_properties.qcr_resolution_setup = qcr_pxpy
-        elif self.mode == 2:  # 缩小 (Zoom out)
-            bpy.context.scene.render.resolution_x = math.ceil(qcr_px / 2)
-            bpy.context.scene.render.resolution_y = math.ceil(qcr_py / 2)
-            qcr_pre_px = math.ceil(qcr_px / 2)
-            qcr_pre_py = math.ceil(qcr_py / 2)
+                preset_management._refresh_menu(context.scene.qcr_properties, "resolutions")
+                if preset_management._visible(preset_management._find(context.scene.qcr_properties, "resolutions", qcr_pxpy)):
+                    _qcr_set_resolution_name(context.scene.qcr_properties, 'default')
+                else:
+                    _qcr_set_resolution_name(context.scene.qcr_properties, qcr_pxpy)
+        elif self.mode == 2:  # 缩小
+            context.scene.render.resolution_x = math.ceil(qcr_px / 2)
+            context.scene.render.resolution_y = math.ceil(qcr_py / 2)
+            qcr_pre_px_py[context.scene.as_pointer()] = (math.ceil(qcr_px / 2), math.ceil(qcr_py / 2), 0.0)
             qcr_px_scale = math.ceil(qcr_px / 2)
             qcr_py_scale = math.ceil(qcr_py / 2)
 
-            if not bpy.context.scene.qcr_properties.qcr_lock_proportion:
+            if not _proportion_mode(context.scene.qcr_properties):
+                # 根据"当前分辨率"更新格式下拉框选项
                 qcr_pxpy = f"{qcr_px_scale}x{qcr_py_scale}"  # e.g.640x360
-                if qcr_pxpy in qcr_resolution_options.keys():
-                    bpy.context.scene.qcr_properties.qcr_resolution_setup = qcr_pxpy
-        elif self.mode == 3:  # 放大 (Zoom in)
-            bpy.context.scene.render.resolution_x = math.ceil(qcr_px * 2)
-            bpy.context.scene.render.resolution_y = math.ceil(qcr_py * 2)
-            qcr_pre_px = math.ceil(qcr_px * 2)
-            qcr_pre_py = math.ceil(qcr_py * 2)
+                preset_management._refresh_menu(context.scene.qcr_properties, 'resolutions')
+                if preset_management._visible(preset_management._find(context.scene.qcr_properties, 'resolutions', qcr_pxpy)):
+                    _qcr_set_resolution_name(context.scene.qcr_properties, 'default')
+                else:
+                    _qcr_set_resolution_name(context.scene.qcr_properties, qcr_pxpy)
+        elif self.mode == 3:  # 放大
+            context.scene.render.resolution_x = math.ceil(qcr_px * 2)
+            context.scene.render.resolution_y = math.ceil(qcr_py * 2)
+            qcr_pre_px_py[context.scene.as_pointer()] = (math.ceil(qcr_px * 2), math.ceil(qcr_py * 2), 0.0)
             qcr_px_scale = math.ceil(qcr_px * 2)
             qcr_py_scale = math.ceil(qcr_py * 2)
 
-            if not bpy.context.scene.qcr_properties.qcr_lock_proportion:
+            if not _proportion_mode(context.scene.qcr_properties):
+                # 根据"当前分辨率"更新格式下拉框选项
                 qcr_pxpy = f"{qcr_px_scale}x{qcr_py_scale}"  # e.g.640x360
-                if qcr_pxpy in qcr_resolution_options.keys():
-                    bpy.context.scene.qcr_properties.qcr_resolution_setup = qcr_pxpy
+                preset_management._refresh_menu(context.scene.qcr_properties, 'resolutions')
+                if preset_management._visible(preset_management._find(context.scene.qcr_properties, 'resolutions', qcr_pxpy)):
+                    _qcr_set_resolution_name(context.scene.qcr_properties, 'default')
+                else:
+                    _qcr_set_resolution_name(context.scene.qcr_properties, qcr_pxpy)
         else:
             pass
+        # print(context.scene.render.resolution_x, context.scene.render.resolution_y)
 
         return {"FINISHED"}
-# =========================================================
+
+def _draw_qcr_controls(self, context):
+    """
+    锁定比例、分辨率比例/格式下拉框与快捷按钮
+    （属性面板直接绘制；N 面板放在折叠子面板 Resolution Adjustment 中绘制）
+    """
+    layout = self.layout
+    if not hasattr(context.scene, "qcr_properties"):
+        layout.label(text="QCR properties not registered. Please reload the add-on.")
+        return
+
+    layout.use_property_split = True
+    layout.use_property_decorate = False
+
+    preset_management._refresh_menu(
+        context.scene.qcr_properties,
+        'proportions' if _proportion_mode(context.scene.qcr_properties) else 'resolutions',
+        store=False,
+    )
+
+    _callback_scene()
+    qcr_prop = context.scene.qcr_properties
+
+    # 下拉框
+    if qcr_prop.qcr_lock_resolution_x or qcr_prop.qcr_lock_resolution_y:
+        layout.prop(qcr_prop, "qcr_proportion_select", text="Select Proportion", expand=False)
+    else:
+        layout.prop(qcr_prop, "qcr_resolution_setup", text="Setup Resolution", expand=False)
+
+    # 复选框（锁定分辨率）
+    layout_lock_col = layout.column(heading="Lock Resolution")
+    layout_lock_row = layout_lock_col.row(heading="")
+    layout_lock_row.prop(qcr_prop, "qcr_lock_resolution_x", text="X")
+    layout_lock_row.prop(qcr_prop, "qcr_lock_resolution_y", text="Y")
+
+    # 按钮（便捷按钮）
+    layout_row = layout.row(heading="", align=False)
+    layout_row.operator('qcr.render_format_setup', text='Scale / 2', icon="ZOOM_OUT", emboss=True, depress=False).mode = 2
+    layout_row.operator('qcr.render_format_setup', text='Swap X/Y', icon="FILE_REFRESH", emboss=True, depress=False).mode = 1
+    layout_row.operator('qcr.render_format_setup', text='Scale * 2', icon="ZOOM_IN", emboss=True, depress=False).mode = 3
 
 class QCR_Panel(bpy.types.Panel):
+    """输出属性面板中的分辨率快捷设置面板"""
     bl_idname = 'OBJECT_PT_quick_camera_resolution'
     bl_label = 'Resolution Adjustment'
     bl_space_type = 'PROPERTIES'
     bl_region_type = 'WINDOW'
-    # bl_category = 'QCR'
     bl_context = 'output'
     bl_order = 0
     bl_parent_id = 'RENDER_PT_format'
-    bl_ui_units_x=0
+    bl_ui_units_x = 0
 
     def draw(self, context):
+        _remember_panel_instance(self)
+        _draw_qcr_controls(self, context)
+        # 每次重绘时根据偏好设置更新面板标题
+        self.bl_label = _get_panel_label()
+
+# -----
+
+# --- START：暂时只需要同步分辨率X和Y，其他属性后续再考虑 ---
+# _frame_rate_args_prev = None
+# _frame_rate_ret = None
+# _framerate_preset_class = None
+
+# def _draw_framerate_label(fps, fps_base, preset_label):
+#     global _frame_rate_args_prev, _frame_rate_ret
+
+#     if _frame_rate_args_prev == (fps, fps_base, preset_label):
+#         return _frame_rate_ret
+
+#     if fps_base == 1.0:
+#         fps_rate = round(fps)
+#     else:
+#         fps_rate = round(fps / fps_base, 2)
+
+#     custom_framerate = (
+#         fps_rate not in {6, 8, 12, 23.98, 24, 25, 29.97, 30, 50, 59.94, 60, 120, 240}
+#     )
+
+#     if custom_framerate:
+#         fps_label_text = f"Custom ({fps_rate:.4g} fps)"
+#         show_framerate = True
+#     else:
+#         fps_label_text = f"{fps_rate:.4g} fps"
+#         show_framerate = (preset_label == "Custom")
+
+#     _frame_rate_args_prev = (fps, fps_base, preset_label)
+#     _frame_rate_ret = (fps_label_text, show_framerate)
+#     return _frame_rate_ret
+
+
+# def draw_framerate(layout, rd):
+#     global _framerate_preset_class
+
+#     if _framerate_preset_class is None:
+#         _framerate_preset_class = getattr(bpy.types, "RENDER_MT_framerate_presets", None)
+
+#     if _framerate_preset_class is None:
+#         # 兜底：如果内置菜单类不可用，至少显示 fps 输入
+#         col = layout.column(align=True)
+#         col.prop(rd, "fps")
+#         col.prop(rd, "fps_base", text="Base")
+#         return
+
+#     preset_label = _framerate_preset_class.bl_label
+#     fps_label_text, show_framerate = _draw_framerate_label(
+#         rd.fps, rd.fps_base, preset_label
+#     )
+
+#     layout.menu("RENDER_MT_framerate_presets", text=fps_label_text)
+
+#     if show_framerate:
+#         col = layout.column(align=True)
+#         col.prop(rd, "fps")
+#         col.prop(rd, "fps_base", text="Base")
+# --- END：暂时只需要同步分辨率X和Y，其他属性后续再考虑 ---
+
+class QCR_NPanel(bpy.types.Panel):
+    """3D 视口侧边栏（N 面板）中的分辨率快捷设置面板"""
+    bl_idname = 'VIEW3D_PT_quick_camera_resolution'
+    bl_label = 'Quick Resolution Setup'
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = 'QCR'
+    bl_order = 0
+
+    def draw(self, context):
+        _remember_panel_instance(self)
         layout = self.layout
 
         # 启用属性分割，将属性标签和值分开显示
-        # Enable attribute splitting to display attribute labels and values ​​separately
         layout.use_property_split = True
         # 禁用属性的装饰，即不显示动画关键帧图标
-        # Disable the decoration of the property, that is, do not display the animation keyframe icon
         layout.use_property_decorate = False  # No animation.
 
-        # 自定义属性组
-        # Custom properties group
-        qcr_prop = context.scene.qcr_properties
+        # -----
 
-        # 复选框（锁定比例）
-        # Checkbox (Lock Proportions)
-        # 勾选后，当更改分辨率其中一项时，自动按比例同步计算并更新另一项的值
-        # After checking, when one of the resolutions is changed, the value of the other item will be automatically calculated and updated proportionally.
-        layout_col = layout.column(heading="Resolution Ratio")
-        layout_col.prop(qcr_prop, "qcr_lock_proportion", text="Locked" if qcr_prop.qcr_lock_proportion else "Lock")
+        # 分辨率面板，直接绑定 RenderSettings，修改时与原面板自动同步
+        render = context.scene.render
+        
+        # 分辨率 X / Y / % 数值
+        layout_col = layout.column(heading="Resolution")
+        layout_col.prop(render, "resolution_x", text="Resolution X")
+        layout_col.prop(render, "resolution_y", text="Resolution Y")
+        # --- START：暂时只需要同步分辨率X和Y，其他属性后续再考虑 ---
+        # layout_col.prop(render, "resolution_percentage", text="%")
 
-        # 下拉框（设置分辨率）
-        # Drop-down box (set resolution)
-        if qcr_prop.qcr_lock_proportion:
-            # 分辨率比例选择
-            # Resolution Proportion selection
-            layout.prop(qcr_prop, "qcr_proportion_select", text="Select Proportion", expand=False)
-            # 选择分辨率比例后，同时更新分辨率
-            # After selecting the resolution ratio, update the resolution at the same time
-            layout_lock_col = layout.column(heading="Lock Resolution")
-            layout_lock_row = layout_lock_col.row(heading="")
-            layout_lock_row.prop(qcr_prop, "qcr_lock_resolution_x", text="X")
-            layout_lock_row.prop(qcr_prop, "qcr_lock_resolution_y", text="Y")
-        else:
-            # 分辨率格式设置
-            # Resolution Resolution settings
-            layout.prop(qcr_prop, "qcr_resolution_setup", text="Setup Resolution", expand=False)
+        # # 宽高比 X / Y 数值
+        # layout_col = layout.column(align=True)
+        # layout_col.prop(render, "pixel_aspect_x", text="Aspect X")
+        # layout_col.prop(render, "pixel_aspect_y", text="Aspect Y")
 
-        # 按钮（便捷按钮）
-        # Button (convenience button)
-        layout_row = layout.row(heading="", align=False)
-        # 缩小（Zoom Out）
-        layout_row.operator('qcr.render_format_setup', text='Scale / 2', icon="ZOOM_OUT", emboss=True, depress=False).mode = 2
-        # 调转（Swap）
-        layout_row.operator('qcr.render_format_setup', text='Swap X/Y', icon="FILE_REFRESH", emboss=True, depress=False).mode = 1  # or icon_value=692
-        # 放大（Zoom In）
-        layout_row.operator('qcr.render_format_setup', text='Scale * 2', icon="ZOOM_IN", emboss=True, depress=False).mode = 3
+        # # 区域渲染 / 裁切至区域渲染框
+        # layout_col = layout.column(align=True)
+        # layout_col.prop(render, "use_border")
+        # sub = layout_col.column(align=True)
+        # sub.active = render.use_border
+        # sub.prop(render, "use_crop_to_border")
 
-        # -- 基于插件面板设置来更改 Panel名称
-        # -- Change the Panel name based on the plugin panel settings
+        # # 帧率数值
+        # layout_col = layout.column(heading="Frame Rate")
+        # draw_framerate(layout_col, render)
+        # --- END：暂时只需要同步分辨率X和Y，其他属性后续再考虑 ---
 
-        prefs = addon_prefs.get_addon_preferences()
-        # 判断是否显示作者名称
-        # Determine whether to display the author's name
-        if prefs.display_author:
-            self.bl_label = 'Resolution Adjustment (by Hades Su)'
-        else:
-            self.bl_label = 'Resolution Adjustment'
+        # -----
 
-# =========================================================
+        # 每次重绘时根据偏好设置更新面板标题（跟随 Display Author 开关）
+        self.bl_label = _get_npanel_label()
+        # _draw_qcr_controls(self, context)  # 已在QCR_NPanel_Sub中绘制
 
-classes = (
-    QCR_Panel, 
-    QCR_Properties,
-    QCR_ButtonOperator,
-)
+class QCR_NPanel_Sub(bpy.types.Panel):
+    """N 面板中的折叠子面板：分辨率快捷调整（标题固定，不跟随 Display Author 开关）"""
+    bl_idname = 'VIEW3D_PT_quick_camera_resolution_adjust'
+    bl_label = 'Resolution Adjustment'
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = 'QCR'
+    bl_parent_id = 'VIEW3D_PT_quick_camera_resolution'
+    bl_order = 0
+
+    def draw(self, context):
+        previous_split = self.layout.use_property_split
+        _draw_qcr_controls(self, context)
+        self.layout.use_property_split = previous_split
+
+def _remember_panel_instance(panel):
+    """记录面板实例，供偏好设置变更时立即更新 bl_label"""
+    _qcr_panel_instances[panel.bl_idname] = panel
+
+def _get_panel_label():
+    """输出属性面板标题（跟随 Display Author 开关）"""
+    prefs = addon_prefs.get_addon_preferences()
+    if prefs is None or prefs.display_author:
+        return 'Resolution Adjustment (by Hades Su)'
+    return 'Resolution Adjustment'
+
+def _get_npanel_label():
+    """N 面板标题（跟随 Display Author 开关）"""
+    prefs = addon_prefs.get_addon_preferences()
+    if prefs is None or prefs.display_author:
+        return 'Quick Resolution Setup (by Hades Su)'
+    return 'Quick Resolution Setup'
+
+def _tag_redraw_all_areas():
+    """标记所有窗口区域重绘，使面板标题等变化立即生效"""
+    wm = bpy.context.window_manager
+    if wm is None:
+        return
+    for window in wm.windows:
+        if window.screen is None:
+            continue
+        for area in window.screen.areas:
+            area.tag_redraw()
+
+def _update_panel_label():
+    """立即更新两个面板的标题并刷新界面"""
+    panel_label = _get_panel_label()
+    npanel_label = _get_npanel_label()
+    QCR_Panel.bl_label = panel_label
+    QCR_NPanel.bl_label = npanel_label
+    # 同步更新已创建的面板实例，确保本次重绘的标题即为新值（避免标题滞后一次重绘）
+    for bl_idname, label in (
+        ('OBJECT_PT_quick_camera_resolution', panel_label),
+        ('VIEW3D_PT_quick_camera_resolution', npanel_label),
+    ):
+        panel = _qcr_panel_instances.get(bl_idname)
+        if panel is not None:
+            try:
+                panel.bl_label = label
+            except Exception:
+                _qcr_panel_instances.pop(bl_idname, None)
+    _tag_redraw_all_areas()
+
+def _toggle_n_panel(show):
+    """动态注册/注销 N 面板（父面板、折叠子面板与两个预设列表子面板一起处理）"""
+    global _qcr_npanel_registered
+    if show == _qcr_npanel_registered:
+        return
+    _qcr_show_panels(show)
+
+def _update_n_panel_class():
+    prefs = addon_prefs.get_addon_preferences()
+    if prefs:
+        for cls in (*qcr_npanel_classes, *qcr_npanel_preset_classes):
+            cls.bl_category = prefs.n_panel_category or 'QCR'
+
+def _qcr_show_panels(show):
+    if not show:
+        global _qcr_npanel_registered
+        _qcr_panel_instances.clear()
+        try:
+            for cls in reversed(_qcr_npanel_registered_classes):
+                bpy.utils.unregister_class(cls)
+        finally:
+            _qcr_npanel_registered_classes.clear()
+            _qcr_npanel_registered = False
+            _tag_redraw_all_areas()
+        return
+    _update_n_panel_class()
+    registered = []
+    try:
+        # The adjustment panel is a child of the main N panel.
+        for cls in (*qcr_npanel_classes, *qcr_npanel_preset_classes):
+            bpy.utils.register_class(cls)
+            registered.append(cls)
+    except Exception as error:
+        for cls in reversed(registered):
+            bpy.utils.unregister_class(cls)
+        print(f"[QCR] N-Panel registration failed: {error}")
+        return
+    _qcr_npanel_registered_classes[:] = registered
+    _qcr_npanel_registered = True
+    _tag_redraw_all_areas()
+
+# ------------------------------------------------------------------
+
+qcr_npanel_classes = (QCR_NPanel, QCR_NPanel_Sub)
+classes = (QCR_Panel, QCR_Properties, QCR_ButtonOperator)
+
 
 def register():
-    for cls in classes:
-        bpy.utils.register_class(cls)
-
-    bpy.types.Scene.qcr_properties = bpy.props.PointerProperty(type=QCR_Properties)
-
-    subscribe_to_resolution("resolution_x", notify=qcr_update_select)
-    subscribe_to_resolution("resolution_y", notify=qcr_update_select)
-
-    translation.register_module()
+    preset_management._ADDON = sys.modules[__name__]
+    preset_management.init(qcr_resolution_items, qcr_proportion_items)
+    # Register in dependency order. Avoid unregistering live classes on reload.
+    classes_to_register = (
+        preset_management.QCR_ResolutionItem, preset_management.QCR_ProportionItem,
+        preset_management.QCR_UL_PresetList, preset_management.QCR_OT_PresetAdd,
+        preset_management.QCR_OT_PresetRemove, QCR_Properties, QCR_Panel, QCR_ButtonOperator,
+        preset_management.QCR_OT_PresetMove,
+        preset_management.QCR_OT_PresetToggleAll, preset_management.QCR_OT_PresetRemoveAll,
+        preset_management.QCR_MT_ResolutionPresetMenu, preset_management.QCR_MT_ProportionPresetMenu,
+    )
+    
+    registered = []
+    try:
+        for cls in classes_to_register:
+            bpy.utils.register_class(cls)
+            registered.append(cls)
+        if 'qcr_properties' in bpy.types.Scene.__annotations__:
+            raise ValueError('QCR properties are already registered; reload the add-on.')
+        bpy.types.Scene.qcr_properties = bpy.props.PointerProperty(type=QCR_Properties)
+        subscribe_to_resolution('resolution_x', notify=qcr_update_select)
+        subscribe_to_resolution('resolution_y', notify=qcr_update_select)
+    except Exception:
+        if 'qcr_properties' in bpy.types.Scene.__annotations__:
+            del bpy.types.Scene.qcr_properties
+        unsubscribe_to_resolution()
+        for cls in reversed(registered):
+            bpy.utils.unregister_class(cls)
+        raise
+    
     addon_prefs.register_module()
+    addon_prefs.set_n_panel_toggle_callback(_toggle_n_panel)
+    addon_prefs.set_display_author_toggle_callback(_update_panel_label)
+    addon_prefs.set_preset_path_toggle_callback(preset_management.reload_from_disk)
+
+    _update_panel_label()
+    
+    prefs = addon_prefs.get_addon_preferences()
+    if prefs is None or prefs.show_in_n_panel:
+        _qcr_show_panels(True)
+    
+    translation.register_module()
+    
+    _qcr_sync_presets()
+    
+    if _qcr_sync_presets not in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.append(_qcr_sync_presets)
+    
+    bpy.app.timers.register(_qcr_delayed_sync, first_interval=.1, persistent=True)
+
 
 def unregister():
-    for cls in reversed(classes):
-        bpy.utils.unregister_class(cls)
-
-    del bpy.types.Scene.qcr_properties
+    if bpy.app.timers.is_registered(_qcr_delayed_sync):
+        bpy.app.timers.unregister(_qcr_delayed_sync)
+    if _qcr_sync_presets in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.remove(_qcr_sync_presets)
+    
+    _qcr_show_panels(False)
+    
+    addon_prefs.set_n_panel_toggle_callback(None)
+    addon_prefs.set_display_author_toggle_callback(None)
+    addon_prefs.set_preset_path_toggle_callback(None)
 
     unsubscribe_to_resolution()
-
+    
+    classes_to_unregister = (
+        QCR_ButtonOperator, QCR_Panel, QCR_Properties,
+        preset_management.QCR_UL_PresetList,
+        preset_management.QCR_OT_PresetRemove, preset_management.QCR_OT_PresetAdd,
+        preset_management.QCR_ProportionItem, preset_management.QCR_ResolutionItem,
+        preset_management.QCR_OT_PresetMove,
+        preset_management.QCR_OT_PresetToggleAll, preset_management.QCR_OT_PresetRemoveAll,
+        preset_management.QCR_MT_ResolutionPresetMenu, preset_management.QCR_MT_ProportionPresetMenu,
+    )
+    for cls in classes_to_unregister:
+        bpy.utils.unregister_class(cls)
+    
+    if hasattr(bpy.types.Scene, 'qcr_properties'):
+        try:
+            del bpy.types.Scene.qcr_properties
+        except AttributeError:
+            pass
+    
+    _qcr_panel_instances.clear()
+    
     translation.unregister_module()
     addon_prefs.unregister_module()
+    
+    preset_management._ADDON = None
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     register()

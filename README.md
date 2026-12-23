@@ -43,11 +43,9 @@ Directly set the resolution by selecting pre-set common resolution options, elim
 
 ```
 1. Enable resolution ratio lock.
-2. (Optional) Select a ratio from the resolution ratio list.
-3. Modify the resolution; changing one of the resolution values will simultaneously adjust the other.
+2. (Optional) Select a ratio from the resolution ratio list; the other value is automatically calculated and adjusted based on the locked item and the ratio.
+3. When modifying either the X or Y resolution value, the other value is automatically calculated and adjusted according to the ratio (ignoring the locked item during this operation).
 ```
-
-![image](https://github.com/user-attachments/assets/ff32da02-0b31-4e92-b71f-0a13cad877ce)
 
 #### 3. Resolution Zoom In or Out by 1x
 
@@ -65,21 +63,47 @@ Swap the X and Y values of the resolution, eliminating the need to manually re-e
 
 ![image](https://github.com/user-attachments/assets/06d84c05-a0bf-4643-9a81-cc5520743976)
 
+#### 5. Preset List Management
+
+```
+Some users may only need a few of the presets in their daily work, so a preset management list is provided.
+1. Hide/Show preset items.
+2. Add/Delete custom preset items (built-in presets cannot be deleted, only hidden).
+3. Move preset items up/down to adjust their order.
+4. Move the currently selected preset item to the top/bottom.
+5. Batch hide/show all preset items, and invert the visibility of all preset items.
+6. Delete all custom preset items (use with caution).
+7. Edit the name, resolution X/Y values, and resolution X/Y ratio values of custom preset items.
+```
+
 ### Other Features (Less Important)
 
-#### 1. Hide Author Name
+#### 1. Hide/Show Author Name
 
 ```
 1. Open the plugin panel settings in the preferences
-2. Uncheck the "Display Author Name" option
+2. "Display Author Name" is checked by default; uncheck it to hide the author name.
 ```
 
-   ![image](https://github.com/user-attachments/assets/d985c9e0-f54c-4a7d-952e-c7632402baee)
+#### 2. In N-Panel: Hide/Show Plugin + Display Name
+
+```
+1. Open the plugin panel settings in the preferences
+2. "Show in N-Panel" is checked by default; uncheck it to hide the plugin from the N-Panel.
+3. The display name is "QCR" by default and can be customized.
+```
+
+#### 3. Preset File Save Path
+
+```
+1. Open the plugin panel settings in the preferences
+2. Select a new "Preset Save Path"
+```
 
 ### Future Features (Development as Needed…)
 
-#### 1. User-Defined Resolution Preset List
+#### 1. Import/Export Custom Presets
 
 ```
-The list is too long, and some users may only need a few presets in their daily work, so custom list functionality may be developed as needed in the future.
+For easier preset management
 ```

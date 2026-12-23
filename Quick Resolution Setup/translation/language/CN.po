@@ -19,18 +19,27 @@
 msgid "Quick Resolution Setup"
 msgstr "快捷分辨率设置"
 
+msgid "Quick Resolution Setup (by Hades Su)"
+msgstr "快捷分辨率设置（来自苏冥）"
+
 msgid "Resolution Adjustment"
 msgstr "分辨率调整"
 
 msgid "Resolution Adjustment (by Hades Su)"
 msgstr "分辨率调整（来自苏冥）"
 
-# ----
+# ---
 
 msgid "Display author name?"
 msgstr "显示作者名称？"
 
-# ----
+msgid "Show in N-Panel (3D Viewport Sidebar)"
+msgstr "在N面板中显示（3D视图侧边栏）"
+
+msgid "Name in N-Panel"
+msgstr "在N面板中的名称"
+
+# ---
 
 msgid "Custom"
 msgstr "自定义"
@@ -56,11 +65,17 @@ msgstr "格式不正确，使用默认分辨率1920x1080。"
 msgid "Select Format"
 msgstr "请选择格式"
 
+msgid "Custom Format"
+msgstr "自定义格式"
+
 msgid "Common Format"
 msgstr "常用格式"
 
 msgid "Uncommon Format"
 msgstr "不常用格式"
+
+msgid "Custom Proportion"
+msgstr "自定义比例"
 
 msgid "Common Proportion"
 msgstr "常用比例"
@@ -95,7 +110,56 @@ msgstr "为选择锁定分辨率Y"
 msgid "Lock the resolution Y, and set the resolution X when the scale is selected."
 msgstr "锁定分辨率Y，并且当选定比例后设置分辨率X。"
 
-# ----
+# ---
+
+msgid "Resolution Format Preset"
+msgstr "分辨率格式预设"
+
+msgid "Resolution Proportion Preset"
+msgstr "分辨率比例预设"
+
+msgid "Name"
+msgstr "名称"
+
+msgid "Name"
+msgstr "名称"
+
+msgid "Show"
+msgstr "显示"
+
+msgid "Show in Dropdown"
+msgstr "显示到下拉框中"
+
+msgid "Resolution X"
+msgstr "分辨率 X"
+
+msgid "Resolution Y"
+msgstr "分辨率 Y"
+
+msgid "Proportion X"
+msgstr "比例 X"
+
+msgid "Proportion Y"
+msgstr "比例 Y"
+
+# ---
+
+msgid "Add a custom preset"
+msgstr "添加一个自定义预设"
+
+msgid "Remove the selected custom preset"
+msgstr "删除当前选中的自定义预设"
+
+msgid "Move the selected preset"
+msgstr "移动当前选中的预设"
+
+msgid "Resolution Preset Menu"
+msgstr "分辨率格式预设专用项"
+
+msgid "Proportion Preset Menu"
+msgstr "分辨率比例预设专用项"
+
+# ---
 
 msgid "360p is a common format for low-resolution video, often used for web videos and mobile devices."
 msgstr "360p是低分辨率视频的常见格式，常用于网络视频和移动设备。"
@@ -224,3 +288,41 @@ msgstr "缩小一倍"
 msgctxt "Operator"
 msgid "Swap X/Y"
 msgstr "调转X/Y"
+
+# ---
+
+msgctxt "Operator"
+msgid "Add Custom Preset"
+msgstr "添加自定义预设"
+
+msgctxt "Operator"
+msgid "Remove Custom Preset"
+msgstr "删除自定义预设"
+
+msgctxt "Operator"
+msgid "Move Preset"
+msgstr "移动预设"
+
+msgctxt "Operator"
+msgid "Move to Top"
+msgstr "置顶"
+
+msgctxt "Operator"
+msgid "Move to Bottom"
+msgstr "置底"
+
+msgctxt "Operator"
+msgid "Show All"
+msgstr "全部显示"
+
+msgctxt "Operator"
+msgid "Hide All"
+msgstr "全部隐藏"
+
+msgctxt "Operator"
+msgid "Invert All Visibility"
+msgstr "反转全部显示状态"
+
+msgctxt "Operator"
+msgid "Delete All Custom Presets"
+msgstr "删除全部自定义预设"
