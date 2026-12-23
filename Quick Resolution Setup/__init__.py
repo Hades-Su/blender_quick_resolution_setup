@@ -21,7 +21,7 @@ bl_info = {
     "name": "Quick Resolution Setup",
     "author": "苏冥(Hades Su)",
     "version": (2, 0, 0),
-    "blender": (2, 80, 0),
+    "blender": (4, 2, 0),
     "category": "Render",
     # "wiki_url": "",  # 插件的文档URL
     "doc_url": "https://github.com/Hades-Su/blender_quick_resolution_setup",
@@ -623,7 +623,7 @@ class QCR_NPanel(bpy.types.Panel):
         layout_col = layout.column(heading="Resolution")
         layout_col.prop(render, "resolution_x", text="Resolution X")
         layout_col.prop(render, "resolution_y", text="Resolution Y")
-        
+
         # -----
 
         # 每次重绘时根据偏好设置更新面板标题（跟随 Display Author 开关）
