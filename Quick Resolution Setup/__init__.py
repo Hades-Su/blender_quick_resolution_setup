@@ -35,33 +35,6 @@ import math
 import sys
 from . import addon_prefs, translation, preset_management
 
-
-# 可用
-# 在【输出属性】面板的【格式】子面板中添加子面板
-
-# v4
-"""
-1.监听参数变化的方式从bpy.app.handlers改成bpy.msgbus
-# bpy.app.handlers.depsgraph_update_post.append(qcr_update_resolution)
-# subscribe_to = bpy.types.Scene, "qcr_lock_proportion"
-subscribe_to = bpy.types.RenderSettings, "resolution_x"
-bpy.msgbus.subscribe_rna(
-    key=subscribe_to,
-    owner=object(),
-    args=(),
-    notify=qcr_update_select,
-)
-2.判断选项是否为default，是则跳过
-3.将属性都收入PropertyGroup
-4.修复消息订阅与下拉框选中事件之间形成的死循环BUG
-5.增加N面板
-6.增加预设管理列表
-"""
-
-# 两种模式
-# 1.设置分辨率比例：基于x将y的值设置为指定比例，也就是按比例设置，比如原来16x15，要设置为16:9，那么就是将y设置为9
-# 2.设置分辨率尺寸(大小)：另一个就是固定分辨率，按钮是16:9，那么不管x和y是多少，都设置为1920x1080
-
 # =========================================================
 
 # -- 初始化下拉框内容 [["Group Name", [((1920, 1080), ("1920x1080", "1920x1080", "...")), ...], ...]
@@ -69,14 +42,6 @@ bpy.msgbus.subscribe_rna(
 
 # 下拉框"分辨率格式"选项列表内容
 qcr_resolution_items = [
-    # ["", [
-    #     (None, ("default1", "Select Format", "")),
-    #     None,
-    #     (None, ("default2", "Select Format", "")),
-    # ]], 
-    # ["Default", [
-    #     (None, ("default", "Select Format", "")),
-    # ]], 
     ["Custom Format", [  # 选项分组名称：自定义格式
         (None, ("default", "Select Format", "")),
     ]], 
@@ -631,66 +596,6 @@ class QCR_Panel(bpy.types.Panel):
         # 每次重绘时根据偏好设置更新面板标题
         self.bl_label = _get_panel_label()
 
-# -----
-
-# --- START：暂时只需要同步分辨率X和Y，其他属性后续再考虑 ---
-# _frame_rate_args_prev = None
-# _frame_rate_ret = None
-# _framerate_preset_class = None
-
-# def _draw_framerate_label(fps, fps_base, preset_label):
-#     global _frame_rate_args_prev, _frame_rate_ret
-
-#     if _frame_rate_args_prev == (fps, fps_base, preset_label):
-#         return _frame_rate_ret
-
-#     if fps_base == 1.0:
-#         fps_rate = round(fps)
-#     else:
-#         fps_rate = round(fps / fps_base, 2)
-
-#     custom_framerate = (
-#         fps_rate not in {6, 8, 12, 23.98, 24, 25, 29.97, 30, 50, 59.94, 60, 120, 240}
-#     )
-
-#     if custom_framerate:
-#         fps_label_text = f"Custom ({fps_rate:.4g} fps)"
-#         show_framerate = True
-#     else:
-#         fps_label_text = f"{fps_rate:.4g} fps"
-#         show_framerate = (preset_label == "Custom")
-
-#     _frame_rate_args_prev = (fps, fps_base, preset_label)
-#     _frame_rate_ret = (fps_label_text, show_framerate)
-#     return _frame_rate_ret
-
-
-# def draw_framerate(layout, rd):
-#     global _framerate_preset_class
-
-#     if _framerate_preset_class is None:
-#         _framerate_preset_class = getattr(bpy.types, "RENDER_MT_framerate_presets", None)
-
-#     if _framerate_preset_class is None:
-#         # 兜底：如果内置菜单类不可用，至少显示 fps 输入
-#         col = layout.column(align=True)
-#         col.prop(rd, "fps")
-#         col.prop(rd, "fps_base", text="Base")
-#         return
-
-#     preset_label = _framerate_preset_class.bl_label
-#     fps_label_text, show_framerate = _draw_framerate_label(
-#         rd.fps, rd.fps_base, preset_label
-#     )
-
-#     layout.menu("RENDER_MT_framerate_presets", text=fps_label_text)
-
-#     if show_framerate:
-#         col = layout.column(align=True)
-#         col.prop(rd, "fps")
-#         col.prop(rd, "fps_base", text="Base")
-# --- END：暂时只需要同步分辨率X和Y，其他属性后续再考虑 ---
-
 class QCR_NPanel(bpy.types.Panel):
     """3D 视口侧边栏（N 面板）中的分辨率快捷设置面板"""
     bl_idname = 'VIEW3D_PT_quick_camera_resolution'
@@ -718,26 +623,7 @@ class QCR_NPanel(bpy.types.Panel):
         layout_col = layout.column(heading="Resolution")
         layout_col.prop(render, "resolution_x", text="Resolution X")
         layout_col.prop(render, "resolution_y", text="Resolution Y")
-        # --- START：暂时只需要同步分辨率X和Y，其他属性后续再考虑 ---
-        # layout_col.prop(render, "resolution_percentage", text="%")
-
-        # # 宽高比 X / Y 数值
-        # layout_col = layout.column(align=True)
-        # layout_col.prop(render, "pixel_aspect_x", text="Aspect X")
-        # layout_col.prop(render, "pixel_aspect_y", text="Aspect Y")
-
-        # # 区域渲染 / 裁切至区域渲染框
-        # layout_col = layout.column(align=True)
-        # layout_col.prop(render, "use_border")
-        # sub = layout_col.column(align=True)
-        # sub.active = render.use_border
-        # sub.prop(render, "use_crop_to_border")
-
-        # # 帧率数值
-        # layout_col = layout.column(heading="Frame Rate")
-        # draw_framerate(layout_col, render)
-        # --- END：暂时只需要同步分辨率X和Y，其他属性后续再考虑 ---
-
+        
         # -----
 
         # 每次重绘时根据偏好设置更新面板标题（跟随 Display Author 开关）
